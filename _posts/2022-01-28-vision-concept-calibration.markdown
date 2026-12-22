@@ -49,6 +49,7 @@ tags: [vision, concept, calibaration, 캘리브레이션, 카메라, 핀홀, pin
 - ### [Rotation, Translation을 이용한 카메라 위치 확인](#rotation-translation을-이용한-카메라-위치-확인-1)
 - ### [FLU → RDF Rotation의 Roll, Pitch, Yaw 회전량 구하기](#flu--rdf-rotation의-roll-pitch-yaw-회전량-구하기-1)
 - ### [Extrinsic을 이용한 센서 장착 위치 및 각도 확인](#extrinsic을-이용한-센서-장착-위치-및-각도-확인-1)
+- ### [LLM 시대의 캘리브레이션](#llm-시대의-캘리브레이션-1)
 
 <br>
 
@@ -1822,6 +1823,26 @@ roll, pitch, yaw, x, y, z = get_rpyxyz(R, t, 'RDF')
     - [카메라 모델과 렌즈 왜곡 (lens distortion)](https://gaussian37.github.io/vision-concept-lens_distortion/)
 
 <br>
+
+## **LLM 시대의 캘리브레이션**
+
+<br>
+
+- `IPM` 이미지를 생성하기 위해 촬영한 fisheye camera 4대를 체커보드와 함께 촬영하여 캘리브레이션을 구하였었습니다. 이 때에는 직접 카메라 `intrinsic`과 `extrinsic`을 차례로 최적화하여 구하였었습니다. 하지만 2026년에 들어 LLM의 성능은 가히 인간의 지능을 초월하게 되었고 단순히 클로드에 이미지 4장만 넣어도 카메라 캘리브레이션을 정확하게 해주는 것을 확인할 수 있었습니다. 심지어 성능도 더 개선이 된 것으로 확인하였습니다. 캘리브레이션을 진행하는 과정을 아는 것은 물론 중요하지만 앞으로는 캘리브레이션을 할 수 있는 데이터를 촬영한 뒤 LLM을 이용해도 충분하다는 생각이 들었습니다. 체커보드가 없어도 잘 될 수 있도록 하면 굉장한 발전일 것으로 보입니다.
+
+<br>
+<center><img src="../assets/img/vision/concept/calibration/56.png" alt="Drawing" style="width: 600px;"/></center>
+<br>
+
+<br>
+<center><img src="../assets/img/vision/concept/calibration/57.png" alt="Drawing" style="width: 600px;"/></center>
+<br>
+
+
+
+<br>
+
+
 
 [Vision 관련 글 목차](https://gaussian37.github.io/vision-concept-table/)
 
