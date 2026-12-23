@@ -50,6 +50,7 @@ tags: [vision, concept, calibaration, 캘리브레이션, 카메라, 핀홀, pin
 - ### [FLU → RDF Rotation의 Roll, Pitch, Yaw 회전량 구하기](#flu--rdf-rotation의-roll-pitch-yaw-회전량-구하기-1)
 - ### [Extrinsic을 이용한 센서 장착 위치 및 각도 확인](#extrinsic을-이용한-센서-장착-위치-및-각도-확인-1)
 - ### [LLM 시대의 캘리브레이션](#llm-시대의-캘리브레이션-1)
+- ### [체커보드 없이 주행 영상만으로 캘리브레이션 하기](#체커보드-없이-주행-영상만으로-캘리브레이션-하기-1)
 
 <br>
 
@@ -1836,6 +1837,383 @@ roll, pitch, yaw, x, y, z = get_rpyxyz(R, t, 'RDF')
 
 <br>
 <center><img src="../assets/img/vision/concept/calibration/57.png" alt="Drawing" style="width: 600px;"/></center>
+<br>
+
+## **체커보드 없이 주행 영상만으로 캘리브레이션 하기**
+
+<br>
+
+- 앞에서 체커보드가 없어도 캘리브레이션이 잘 되면 굉장한 발전일 것이라고 하였습니다. 이번에는 실제로 체커보드 없이, 일반 차량용 블랙박스의 주행 영상만으로 전방/후방 카메라의 intrinsic과 extrinsic을 구해보도록 하겠습니다.
+- 이 내용은 클로드에 블랙박스 영상 9개를 전달하여 캘리브레이션을 진행한 과정과 결과를 정리한 것입니다. 영상은 1920 x 1080, 30 fps의 전방/후방 2채널이며 카메라의 스펙이나 장착 위치는 주어지지 않았습니다. GPS 값은 비어 있었고, 영상 파일 안에 약 17 Hz의 3축 G센서 값이 저장되어 있었습니다.
+- 관련 내용은 아래 글을 참조하시기 바랍니다.
+    - [Double Sphere Camera Model](https://gaussian37.github.io/vision-concept-double_sphere_camera_model/)
+    - [IPM(Inverse Perspective Mapping)을 이용한 BEV(Bird Eye View) 변환](https://gaussian37.github.io/vision-concept-ipm/)
+
+<br>
+
+#### **전체 과정**
+
+<br>
+
+- Zhang's Method에서는 체커보드 코너의 3D 좌표를 알고 있습니다. 반면 주행 영상에서는 3D 점의 좌표도 모르기 때문에 3D 점, 카메라 자세, intrinsic을 동시에 추정해야 합니다. 이러한 방식을 self-calibration 이라고 합니다. 전체 과정은 다음과 같습니다.
+
+<br> <center><img src="../assets/img/vision/concept/calibration/58.png" alt="Drawing" style="width: 600px;"/></center> <br>
+
+- 체커보드를 대신하는 것은 차량의 움직임입니다. 어떤 움직임이 있어야 어떤 값을 구할 수 있는 지 정리하면 다음과 같습니다.
+
+<br>
+
+| 구하려는 값 | 필요한 움직임 또는 단서 | 이유 |
+|---|---|---|
+| 초점 거리, 왜곡 | 선회 | 직진만 있으면 초점 거리와 깊이를 분리하기 어려움 |
+| yaw, pitch | 직진 | 직진할 때의 이동 방향이 차량의 전방축 |
+| roll | 선회 | 선회할 때의 회전축이 차량의 상방축 |
+| 전후방 카메라 간격 | 선회 | 직진만 있으면 간격이 달라져도 궤적이 같은 모양 |
+| 길이 단위 | G센서, 차선 규격 | 카메라만으로는 전체 크기를 알 수 없음 |
+
+<br>
+
+- 따라서 9개의 영상 중 선회가 포함된 세 구간을 사용하였습니다. 구간 A는 야외 도로 (약 37초), 구간 B와 C는 지하주차장 (각각 약 65초, 57초) 입니다.
+
+<br>
+
+#### **① 화면에 고정된 영역 제거**
+
+<br>
+
+- 블랙박스 화면에는 대시보드, 뒷좌석 선반, 유리에 비친 무늬, 상단 자막처럼 카메라와 함께 움직이는 영역이 있습니다. 이 영역의 특징점은 차가 움직여도 화면에서 움직이지 않으므로 카메라 자세 추정을 방해합니다.
+- 주행 중인 여러 프레임에서 이미지 gradient의 중앙값을 구하면 바깥 풍경은 사라지고 고정된 구조물만 남습니다. 이 값이 큰 영역을 마스크로 만들어 특징점을 추출하지 않도록 하였습니다.
+
+<br>
+
+- $$ M(u, v) = \left[ \left\| \text{median}_{j} \nabla I_{j}(u, v) \right\| > \tau \right] \tag{71} $$
+
+<br>
+
+- 대시보드나 뒷좌석 선반처럼 무늬가 적은 면은 gradient가 작아 위 방법으로 모두 검출되지 않습니다. 따라서 상단 자막과 화면 아래쪽의 차체 영역은 좌표를 직접 지정하여 추가로 제외하였습니다.
+- 다음 그림의 빨간색 영역이 제외된 영역입니다. 후방 유리에 비친 스피커 그릴 무늬까지 잡힌 것을 확인할 수 있습니다.
+
+<br> <center><img src="../assets/img/vision/concept/calibration/59.png" alt="Drawing" style="width: 800px;"/></center> <br>
+
+- 흩어져 있는 작은 점들은 먼 배경처럼 화면에서 거의 움직이지 않아 고정된 영역으로 잘못 검출된 부분으로 보입니다. 면적이 작아 결과에 미치는 영향은 크지 않을 것으로 판단하였습니다.
+- 자동으로 검출하는 부분의 코드는 다음과 같습니다. 정차 중에는 바깥 풍경도 고정된 것처럼 보이므로 주행 중인 프레임을 입력해야 합니다.
+
+```python
+import cv2
+import numpy as np
+
+def static_mask(images, threshold=10):
+    # images: grayscale frames taken while driving
+    grads = []
+    for image in images:
+        g = cv2.GaussianBlur(image, (5, 5), 0).astype(np.float32)
+        grads.append(np.stack([cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1)]))
+    gx, gy = np.median(np.stack(grads), axis=0)
+    mask = (np.hypot(gx, gy) > threshold).astype(np.uint8)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((4, 4), np.uint8))
+    return cv2.dilate(mask, np.ones((9, 9), np.uint8)) > 0
+```
+
+<br>
+
+#### **② SfM으로 카메라 자세 구하기**
+
+<br>
+
+- 초당 약 4 ~ 5장의 프레임을 추출하고 COLMAP으로 SfM (Structure from Motion)을 수행하였습니다. SfM은 프레임 간 특징점 매칭을 이용하여 카메라 자세와 3D 점을 함께 복원하는 방법입니다.
+- $$ j $$ 번째 프레임의 자세를 $$ R_{j}, t_{j} $$ 라고 하면 카메라의 위치는 식 (41)과 같은 관계에 의하여 $$ C_{j} = -R_{j}^{T} t_{j} $$ 가 됩니다.
+- 다음 그림의 왼쪽은 구간 B의 결과를 위에서 본 것입니다. 회색 점은 복원된 3D 점이고 파란색 선은 카메라가 이동한 궤적입니다.
+
+<br> <center><img src="../assets/img/vision/concept/calibration/60.png" alt="Drawing" style="width: 800px;"/></center> <br>
+
+- 전방 카메라는 초점 거리 1000, 왜곡 0 이라는 대략적인 초기값에서도 수렴하였습니다. 반면 후방 카메라는 같은 초기값에서 구간 A와 B 모두 2장만 등록되고 실패하였습니다.
+- 후방은 전방의 결과를 초기값으로 사용하고, 자세를 복원하는 동안 intrinsic을 고정한 뒤 마지막에 최적화하는 방식으로 해결하였습니다.
+
+<br>
+
+#### **③ Intrinsic 구하기**
+
+<br>
+
+- 카메라 모델은 Double Sphere 모델 $$ \pi(\mathbf{x}, \mathbf{i}) $$ 를 사용하였습니다. 파라미터는 $$ \mathbf{i} = [f_{x}, f_{y}, c_{x}, c_{y}, \xi, \alpha]^{T} $$ 입니다.
+- 구간이 달라도 카메라는 하나이므로 모든 구간이 같은 $$ \mathbf{i} $$ 를 공유합니다. 따라서 모든 구간의 관측을 한번에 모아 다음과 같이 reprojection error를 최소화하는 bundle adjustment를 수행하였습니다.
+
+<br>
+
+- $$ \min_{\mathbf{i}, \{R_{j}, t_{j}\}, \{\mathbf{x}_{k}\}} \sum_{(j, k)} \rho \left( \left\| \pi(R_{j} \mathbf{x}_{k} + t_{j}, \mathbf{i}) - \mathbf{u}_{jk} \right\|^{2} \right) \tag{72} $$
+
+<br>
+
+- 식 (72)에서 $$ \mathbf{x}_{k} $$ 는 3D 점, $$ \mathbf{u}_{jk} $$ 는 이미지에서 관측된 위치입니다. $$ \rho $$ 는 Cauchy loss 이며 움직이는 차량이나 잘못된 매칭의 영향을 줄여줍니다.
+- 결과는 다음과 같습니다.
+
+<br>
+
+| 카메라 | $$ f_{x} = f_{y} $$ | $$ c_{x} $$ | $$ c_{y} $$ | $$ \xi $$ | $$ \alpha $$ | 수평 화각 |
+|---|---|---|---|---|---|---|
+| 전방 | 1068.7 | 971.1 | 531.0 | -0.092 | 0.824 | 약 103도 |
+| 후방 | 1150.6 | 979.0 | 538.3 | -0.008 | 0.899 | 약 106도 |
+
+<br>
+
+- 이 값으로 왜곡을 보정하면 휘어 있던 기둥과 배관이 직선으로 펴지는 것을 확인할 수 있습니다.
+
+<br> <center><img src="../assets/img/vision/concept/calibration/61.png" alt="Drawing" style="width: 800px;"/></center> <br>
+
+- 정답이 없으므로 서로 다른 구간에서 따로 구한 값이 같은 지 확인하였습니다. Double Sphere 모델에서 광축 근처의 유효 초점 거리는 다음과 같습니다.
+
+<br>
+
+- $$ f_{\text{eff}} = \frac{f_{x}}{1 + \xi} \tag{73} $$
+
+<br>
+
+- 전방은 세 구간에서 1173, 1178, 1173 픽셀로 0.4 % 정도의 차이를 보였습니다. 후방은 Kannala-Brandt 모델로 비교하였을 때 두 구간에서 1154, 1163 픽셀이었습니다. 또한 구간 B에서 초점 거리의 초기값을 1000과 1400으로 바꾸어도 같은 값으로 수렴하였습니다.
+- 주의할 점은 $$ f_{x}, \xi, \alpha $$ 의 상관이 크다는 것입니다. 특히 후방은 $$ f_{x} $$ 의 표준편차가 약 39 픽셀이나 되지만 $$ f_{\text{eff}} $$ 는 안정적입니다. 따라서 각 값을 따로 해석하지 않고 하나의 세트로 사용해야 합니다.
+- $$ f_{x} = f_{y} $$ 는 고정한 조건입니다. 따로 추정하면 전방은 구간에 따라 약 1 ~ 7 %, 후방은 약 5 % 차이가 났습니다. rolling shutter와 평면 위주의 움직임 때문으로 추정됩니다.
+
+<br>
+
+#### **④ 차량의 움직임으로 Rotation 구하기**
+
+<br>
+
+- 이 글에서 다룬 FLU → RDF Rotation $$ R $$ 의 각 열은 카메라 좌표계에서 바라본 차량의 Forward, Left, Up 축입니다. 따라서 카메라에서 본 Forward와 Up 축만 알면 $$ R $$ 을 구할 수 있습니다.
+- ① Forward 축 : 직진할 때 카메라의 이동 방향은 차량의 Forward 축과 같습니다.
+
+<br>
+
+- $$ \mathbf{e}_{F} = \frac{R_{m} (C_{j} - C_{i})}{\left\| C_{j} - C_{i} \right\|} \tag{74} $$
+
+<br>
+
+- ② Up 축 : 평평한 노면에서 선회할 때의 회전축은 차량의 Up 축과 같습니다.
+
+<br>
+
+- $$ \boldsymbol{\phi} = \log(R_{j} R_{i}^{T}), \quad \mathbf{e}_{U} = \pm \frac{\boldsymbol{\phi}}{\left\| \boldsymbol{\phi} \right\|} \tag{75} $$
+
+<br>
+
+- 식 (74)의 $$ R_{m} $$ 은 $$ i, j $$ 프레임의 중간 자세이고, 식 (75)의 부호는 카메라의 위쪽을 향하도록 정합니다. 1초 간격의 두 프레임을 비교하여 회전이 0.7도보다 작으면 직진, 4도보다 크면 선회로 사용하였습니다. 두 축을 직교하도록 만들면 다음과 같이 $$ R $$ 을 얻습니다.
+
+<br>
+
+- $$ R = \begin{bmatrix} \mathbf{e}_{F} & \mathbf{e}_{U} \times \mathbf{e}_{F} & \mathbf{e}_{U} \end{bmatrix} \tag{76} $$
+
+<br>
+
+```python
+from scipy.spatial.transform import Rotation
+
+def robust_mean(v, iters=15, scale_deg=0.5):
+    w = np.ones(len(v))
+    for _ in range(iters):
+        m = (v * w[:, None]).sum(0)
+        m /= np.linalg.norm(m)
+        err = np.degrees(np.arccos(np.clip(v @ m, -1, 1)))
+        w = 1 / (1 + (err / scale_deg) ** 2)
+    return m
+
+def get_FLU_to_RDF_rotation(R, C, step):
+    # R: (N, 3, 3) SfM world -> camera, C: (N, 3) camera positions, step: number of frames in one second
+    forward, up = [], []
+    dist = np.median(np.linalg.norm(C[step:] - C[:-step], axis=1))
+    for i in range(len(R) - step):
+        j = i + step
+        phi = Rotation.from_matrix(R[j] @ R[i].T).as_rotvec()
+        angle = np.degrees(np.linalg.norm(phi))
+        if angle > 4:                                         # turning -> up axis
+            axis = phi / np.linalg.norm(phi)
+            up.append(axis if axis[1] < 0 else -axis)
+        d = C[j] - C[i]
+        if angle < 0.7 and np.linalg.norm(d) > 0.5 * dist:    # straight -> forward axis
+            R_mid = Rotation.from_rotvec(phi / 2).as_matrix() @ R[i]
+            forward.append(R_mid @ d / np.linalg.norm(d))
+    e_f, e_u = robust_mean(np.array(forward)), robust_mean(np.array(up))
+    e_u = e_u - (e_u @ e_f) * e_f
+    e_u /= np.linalg.norm(e_u)
+    return np.stack([e_f, np.cross(e_u, e_f), e_u], axis=1)
+```
+
+<br>
+
+- 이렇게 구한 $$ R $$ 을 앞에서 다룬 get_FLU_to_RDF_roll_pitch_yaw_in_degree 함수에 넣으면 다음과 같은 결과를 얻습니다. 괄호는 구간별로 따로 구한 값의 범위입니다.
+
+<br>
+
+| 카메라 | roll | pitch | yaw |
+|---|---|---|---|
+| 전방 | 3.0 (2.5 ~ 3.8) | -5.9 (-6.0 ~ -5.8) | -0.8 (-1.0 ~ -0.7) |
+| 후방 | 0.2 (-0.2 ~ 2.1) | 7.6 (7.5 ~ 7.7) | 179.7 (179.6 ~ 180.0) |
+
+<br>
+
+- pitch가 음수이면 카메라가 위를, 양수이면 아래를 향합니다. 따라서 전방 카메라는 약 5.9도 위를, 후방 카메라는 약 7.6도 아래를 향하고 있습니다. 후방의 yaw가 180도에 가까운 것은 뒤를 바라보고 있기 때문입니다.
+- roll의 편차가 상대적으로 큰 것은 Up 축을 선회할 때만 구할 수 있고, 선회 중에는 차체도 기울어지기 때문으로 보입니다.
+
+<br>
+
+#### **⑤ 전방과 후방 카메라의 간격 구하기**
+
+<br>
+
+- 전방과 후방 카메라는 서로 반대 방향을 보므로 같은 순간에 겹치는 화면이 없습니다. 하지만 같은 차에 고정되어 있으므로 두 궤적은 다음 관계를 만족합니다.
+
+<br>
+
+- $$ s R_{a} C^{\text{rear}}_{j} + t_{a} = C^{\text{front}}_{j} + R^{\text{vehicle}}_{j} \, \mathbf{l} \tag{77} $$
+
+<br>
+
+- $$ s, R_{a}, t_{a} $$ 는 두 SfM 좌표계를 맞추는 값이고, $$ R^{\text{vehicle}}_{j} $$ 는 차량 좌표를 SfM 좌표로 바꾸는 회전, $$ \mathbf{l} $$ 은 구하고자 하는 카메라 간격입니다. 직진만 하면 $$ R^{\text{vehicle}}_{j} $$ 가 일정하여 $$ \mathbf{l} $$ 과 $$ t_{a} $$ 를 구분할 수 없으므로 선회가 필요합니다.
+- 앞의 SfM 그림에서 오른쪽은 후진 후 전진하는 동안 두 카메라의 위치를 겹쳐 그린 것입니다. 같은 시각의 위치를 이은 회색 선의 길이가 일정하게 유지됩니다.
+- 신뢰할 수 있는 네 번의 선회에서 후방 카메라는 전방 카메라보다 1.9 ~ 2.2 m 뒤에 있는 것으로 나왔습니다.
+- 다른 방법으로도 확인할 수 있습니다. 저속 선회에서 후륜축은 옆으로 미끄러지지 않으므로 카메라의 횡방향 속도 $$ v_{y} $$ 와 yaw rate $$ \omega $$ 를 이용하면 후륜축에서 카메라까지의 거리를 알 수 있습니다.
+
+<br>
+
+- $$ L = \frac{v_{y}}{\omega} \tag{78} $$
+
+<br>
+
+- 전방 카메라는 후륜축보다 1.9 ~ 2.2 m 앞, 후방 카메라는 0 ~ 0.3 m 앞으로 나와 위 결과와 잘 맞습니다. 반면 좌우 간격은 구간마다 -0.3 ~ 0.6 m 로 달라 의미 있는 값을 얻지 못하였습니다.
+
+<br>
+
+#### **⑥ 길이 단위 복원하기**
+
+<br>
+
+- SfM의 결과에는 길이 단위가 없습니다. GPS가 있으면 쉽게 해결되지만 이번에는 없으므로 두 가지 단서를 사용하였습니다. 앞에서 m 단위로 나타낸 카메라 간격은 아래의 G센서로 구한 스케일을 적용한 값입니다.
+- ① G센서 : SfM 궤적을 두 번 미분하여 차량 좌표계로 회전시키면 가속도가 됩니다. 여기에 스케일 $$ s $$ 를 곱한 값이 G센서의 값과 같아지도록 최소 제곱법으로 구합니다.
+
+<br>
+
+- $$ s^{*} = \frac{\sum_{j} \mathbf{a}^{\text{SfM}}_{j} \cdot \mathbf{a}^{\text{IMU}}_{j}}{\sum_{j} \left\| \mathbf{a}^{\text{SfM}}_{j} \right\|^{2}} \tag{79} $$
+
+<br>
+
+- G센서의 단위는 g로 가정하였고 bias를 없애기 위하여 두 신호 모두 평균을 빼고 비교하였습니다. 다음 그림과 같이 상관계수가 전후 0.97, 좌우 0.98로 영상만으로 구한 궤적이 실제 움직임과 잘 일치하였습니다.
+
+<br> <center><img src="../assets/img/vision/concept/calibration/62.png" alt="Drawing" style="width: 800px;"/></center> <br>
+
+```python
+from scipy.signal import savgol_filter
+
+def metric_scale(C, R_sfm, R, accel, dt):
+    # C: (N, 3) camera positions sampled every dt, R_sfm: (N, 3, 3) SfM world -> camera
+    # R: (3, 3) FLU -> RDF, accel: (N, 2) smoothed forward/left acceleration in m/s^2
+    a_world = savgol_filter(C, 15, 2, deriv=2, delta=dt, axis=0)
+    a = np.einsum("ji,njk,nk->ni", R, R_sfm, a_world)[:, :2]    # SfM world -> camera -> FLU
+    a, m = a - a.mean(0), accel - accel.mean(0)
+    return (a * m).sum() / (a * a).sum()
+```
+
+<br>
+
+- ② 차선 점선 : 카메라 높이를 1로 두고 BEV를 만들면 점선의 주기가 카메라 높이의 전방 6.72배, 후방 6.28배로 나옵니다. 점선이 도색 3 m, 간격 5 m 라고 가정하면 카메라 높이는 다음과 같습니다.
+
+<br>
+
+- $$ h_{\text{front}} = \frac{8}{6.72} \approx 1.19 \, \text{m}, \quad h_{\text{rear}} = \frac{8}{6.28} \approx 1.27 \, \text{m} \tag{80} $$
+
+<br>
+
+- 같은 야외 구간에서 두 단서를 비교하면 G센서로 구한 스케일이 차선 기준보다 약 1 ~ 7 % 컸고, 짧은 구간만 따로 보면 13 ~ 19 % 까지 차이가 났습니다. 따라서 길이의 정확도는 대략 10 % 수준으로 보는 것이 적절합니다.
+
+<br>
+
+#### **⑦ BEV로 검증하기**
+
+<br>
+
+- 마지막으로 구한 값이 맞는 지 BEV로 확인해 보겠습니다. 카메라 위치를 $$ [0, 0, h]^{T} $$ 라고 하면 노면 위의 점 $$ [x, y, 0]^{T} $$ 는 다음과 같이 이미지에 투영됩니다.
+
+<br>
+
+- $$ \mathbf{u} = \pi \left( R \begin{bmatrix} x \\ y \\ -h \end{bmatrix}, \mathbf{i} \right) \tag{81} $$
+
+<br>
+
+```python
+def ds_project(X, i):
+    fx, fy, cx, cy, xi, alpha = i
+    x, y, z = X[..., 0], X[..., 1], X[..., 2]
+    d1 = np.sqrt(x**2 + y**2 + z**2)
+    k = xi * d1 + z
+    d2 = np.sqrt(x**2 + y**2 + k**2)
+    den = alpha * d2 + (1 - alpha) * k
+    return np.stack([fx * x / den + cx, fy * y / den + cy], axis=-1)
+
+def make_bev(image, i, R, h, x_range=(5, 30), y_max=6, ppm=30, rear=False):
+    # R: FLU -> RDF, h: camera height in meter, ppm: pixels per meter
+    s = -1 if rear else 1
+    X, Y = np.meshgrid(np.arange(x_range[1], x_range[0], -1 / ppm),
+                       np.arange(y_max, -y_max, -1 / ppm), indexing="ij")
+    P = np.stack([s * X, s * Y, np.full_like(X, -h)], axis=-1)
+    u = ds_project(P @ R.T, i).astype(np.float32)
+    return cv2.remap(image, u[..., 0], u[..., 1], cv2.INTER_LINEAR)
+```
+
+<br>
+
+- 다음은 같은 시각의 전방과 후방 영상으로 만든 BEV 입니다. 두 카메라 모두 차선이 평행하게 나타나는 것을 확인할 수 있습니다.
+
+<br> <center><img src="../assets/img/vision/concept/calibration/63.png" alt="Drawing" style="width: 800px;"/></center> <br>
+
+- BEV는 pitch 오차에 매우 민감합니다. 다음 그림은 같은 영상에서 pitch만 1.5도씩 바꾼 결과이며, pitch가 틀리면 차선이 멀어질수록 모이거나 벌어집니다.
+
+<br> <center><img src="../assets/img/vision/concept/calibration/64.png" alt="Drawing" style="width: 800px;"/></center> <br>
+
+- 여러 프레임에서 거리에 따라 차로 폭이 변하는 기울기를 측정하면 다음과 같습니다. 0에 가까울수록 차선이 평행하다는 뜻입니다.
+
+<br>
+
+| pitch 변경량 | 전방 차로 폭 기울기 | 후방 차로 폭 기울기 |
+|---|---|---|
+| 0.5도 위로 | 0.021 | 0.010 |
+| 추정값 그대로 | 0.001 | -0.003 |
+| 0.5도 아래로 | -0.009 | -0.007 |
+
+<br>
+
+- 추정한 pitch에서 기울기가 가장 0에 가깝습니다. pitch를 구할 때 차선을 전혀 사용하지 않았으므로 독립적인 검증이라고 할 수 있습니다.
+
+<br>
+
+#### **시행착오와 한계**
+
+<br>
+
+- ① 후방 야외 구간의 실패 : 구간 A의 후방은 모든 프레임이 등록되었지만 선회 중 yaw rate가 전방의 절반 정도로 나왔습니다. 등록된 프레임 수나 reprojection error만으로는 알 수 없었고 전방과 비교하여 찾을 수 있었습니다. 이 구간은 후방 intrinsic 계산에서 제외하였습니다.
+- ② 광택이 있는 바닥 : 지하주차장 바닥의 3D 점으로 카메라 높이를 구하면 1.3 ~ 1.4 m 로 차선 기준보다 크게 나왔습니다. 바닥에 비친 조명과 기둥이 바닥 아래의 점으로 복원되기 때문으로 추정됩니다.
+- ③ 길이 단위의 가정 : 카메라 높이는 점선의 주기가 8 m 라는 가정에 비례합니다. 실제 규격이 다르면 높이도 같은 비율로 달라집니다. 또한 주행 중에는 차체가 흔들리므로 프레임 하나만 보면 BEV에서 측정한 길이가 달라질 수 있습니다.
+- ④ 절대적인 정확도 : 체커보드로 구한 값과 비교한 것이 아니므로 이 글의 오차는 결과끼리 얼마나 일치하는 지를 나타냅니다.
+
+<br>
+
+#### **어떤 영상을 촬영하면 좋을까?**
+
+<br>
+
+- 위 내용을 바탕으로 새로 촬영한다면 다음과 같은 방법을 추천합니다. 구체적인 거리와 속도는 참고용 수치입니다.
+- ① 장소 : 낮 시간의 한산하고 평평한 야외 주차장이 좋습니다. 3 ~ 20 m 거리에 건물, 기둥, 주차된 차가 있어 화면 가장자리까지 특징점이 채워지는 곳이 유리합니다. 텅 빈 공터, 야간, 비 오는 날, 정체 구간은 피하는 것이 좋습니다.
+- ② 정지와 직진 : 10초 정도 정지한 뒤 100 m 정도를 왕복하며 가속과 감속을 분명하게 합니다. yaw, pitch와 길이 단위를 구하는 데 사용됩니다.
+- ③ 선회 : 시속 10 km 정도로 좌우로 원을 그리거나 8자로 주행합니다. 초점 거리, roll, 카메라 간격을 구하는 데 사용됩니다.
+- ④ 경사로 : 가능하면 경사로를 한번 지나갑니다. 평지만 주행하면 $$ f_{y}, c_{y} $$ 를 구하기 위한 상하 방향의 정보가 부족합니다.
+- ⑤ 실측값 : 지면에서 카메라까지의 높이와 두 카메라 사이의 거리를 줄자로 재 둡니다. 가장 큰 오차인 길이 단위를 바로 줄일 수 있습니다.
+
+<br>
+
+#### **정리**
+
+<br>
+
+- 체커보드가 없어도 선회가 포함된 주행 영상이 있으면 intrinsic과 Rotation은 상당히 안정적으로 구할 수 있었습니다. 직진은 Forward 축을, 선회는 Up 축과 카메라 간격을 알려주기 때문입니다.
+- 반면 길이 단위는 영상만으로 정확하게 알기 어려우므로 카메라 높이와 같은 실측값이 하나라도 있는 것이 좋습니다.
+- 정밀한 값이 필요하면 체커보드나 AprilGrid를 이용하고, 이 방법은 이미 촬영된 영상만 있거나 기존 캘리브레이션 결과를 점검할 때 사용하는 것이 적절해 보입니다.
+
 <br>
 
 
