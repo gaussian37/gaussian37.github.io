@@ -52,5 +52,5 @@ layout: default
 </div>
 
 {% include search.html %}
-<script src="{{ site.baseurl }}/assets/js/menu.js" defer></script>
-<script src="{{ site.baseurl }}/assets/js/search.js" defer></script>
+<script src="{{ site.baseurl }}/assets/js/menu.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="{{ site.baseurl }}/assets/js/search.js?v={{ site.time | date: '%s' }}" defer></script>
