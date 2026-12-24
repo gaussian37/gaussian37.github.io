@@ -1,0 +1,16 @@
+<dialog class="search-dialog" id="search-dialog" aria-label="글 검색"
+        data-titles="{{ site.baseurl }}/assets/search/titles.json?v={{ site.time | date: '%s' }}"
+        data-content="{{ site.baseurl }}/assets/search/content.json?v={{ site.time | date: '%s' }}">
+  <div class="search-panel">
+    <div class="search-bar">
+      <i class="fa fa-search" aria-hidden="true"></i>
+      <input type="search" id="search-input" placeholder="제목, 태그, 본문 검색" aria-label="검색어"
+             autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button type="button" id="search-close" aria-label="검색 닫기">닫기</button>
+    </div>
+    <div class="search-filters" id="search-filters" role="group" aria-label="카테고리 필터"></div>
+    <p class="search-status" id="search-status" role="status"></p>
+    <ul class="search-results" id="search-results"></ul>
+    <button type="button" class="search-more" id="search-more" hidden>더 보기</button>
+  </div>
+</dialog>

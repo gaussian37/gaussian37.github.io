@@ -1,0 +1,4 @@
+---
+layout: null
+---
+{% comment %} titles.json 과 같은 순서로 본문만 담습니다. {% endcomment %}[{% for post in site.posts %}{{ post.content | strip_html | normalize_whitespace | jsonify }}{% unless forloop.last %},{% endunless %}{% endfor %}]

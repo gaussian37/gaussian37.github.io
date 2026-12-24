@@ -1,0 +1,4 @@
+---
+layout: null
+---
+[{% for post in site.posts %}{"u":{{ post.url | prepend: site.baseurl | jsonify }},"t":{{ post.title | strip | jsonify }},"g":{{ post.tags | jsonify }},"c":{{ post.categories | first | jsonify }},"d":{{ post.date | date: "%Y-%m-%d" | jsonify }}}{% unless forloop.last %},{% endunless %}{% endfor %}]

@@ -97,6 +97,16 @@
 
   <script type="text/x-mathjax-config">
     MathJax.Hub.Config({tex2jax: {inlineMath: [['$','$'], ['\\(','\\)']]}});
+    // 화면보다 긴 인라인 수식은 그 수식만 가로로 스크롤되게 함
+    MathJax.Hub.Register.StartupHook("End", function () {
+      document.querySelectorAll(".wrap-content .MathJax_CHTML").forEach(function (math) {
+        if (math.closest(".MJXc-display")) return;
+        var box = math.closest("p, li, td, div");
+        if (box && math.getBoundingClientRect().right > box.getBoundingClientRect().right + 1) {
+          math.classList.add("math-wide");
+        }
+      });
+    });
   </script>
   
   

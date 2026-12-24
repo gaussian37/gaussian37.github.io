@@ -1,0 +1,157 @@
+# 상단 메뉴 목록. 순서대로 표시되며, divider: true 는 구분선입니다.
+# id 는 주소의 첫 부분(/math/la/ 의 math)이자 글 categories 의 앞부분(math-la 의 math)입니다.
+
+- id: autodrive
+  title: "Autonomous Driving"
+  items:
+    - title: "Concept"
+      url: /autodrive/concept/
+    - title: "Optimal State Estimation"
+      url: /autodrive/ose/
+    - title: "Lidar"
+      url: /autodrive/lidar/
+    - divider: true
+    - title: "Self-Driving Cars (Coursera)"
+      url: /autodrive/sdcc/
+
+- id: math
+  title: "Math"
+  items:
+    - title: "Linear Algebra"
+      url: /math/la/
+    - title: "Probability"
+      url: /math/pb/
+    - title: "Calculus and Engineering Mathematics"
+      url: /math/calculus/
+    - title: "Game Theory"
+      url: /math/game/
+    - divider: true
+    - title: "Algorithm"
+      url: /math/algorithm/
+    - title: "Problem Solving"
+      url: /math/ps/
+    - divider: true
+    - title: "Mathematics for machine learning (Coursera)"
+      url: /math/mfml/
+
+- id: ml
+  title: "ML"
+  items:
+    - title: "Concept"
+      url: /ml/concept/
+    - title: "Sklearn"
+      url: /ml/sklearn/
+    - title: "Reinforcement Learning"
+      url: /ml/rl/
+    - title: "PRML(Pattern Recognition and Machine Learning)"
+      url: /ml/prml/
+    - divider: true
+    - title: "Question"
+      url: /ml/question/
+    - title: "ETC"
+      url: /ml/etc/
+
+- id: dl
+  title: "DL"
+  items:
+    - title: "Concept"
+      url: /dl/concept/
+    - title: "PyTorch"
+      url: /dl/pytorch/
+    - divider: true
+    - title: "Deeplearning.ai"
+      url: /dl/dlai/
+    - title: "Deeplearning.ai GAN"
+      url: /dl/dlai_gan/
+    - title: "ETC"
+      url: /dl/etc/
+
+- id: vision
+  title: "Vision"
+  items:
+    - title: "Concept"
+      url: /vision/concept/
+    - title: "Multiple View Geometry"
+      url: /vision/mvg/
+    - title: "OpenCV"
+      url: /vision/opencv/
+    - divider: true
+    - title: "Segmentation based on DL"
+      url: /vision/segmentation/
+    - title: "Depth Estimation based on DL"
+      url: /vision/depth/
+    - title: "Detection based on DL"
+      url: /vision/detection/
+    - title: "Optical Flow based on DL"
+      url: /vision/of/
+    - title: "Multi Camera/View Fusion based on DL"
+      url: /vision/fusion/
+    - title: "Vision Dataset"
+      url: /vision/dataset/
+    - divider: true
+    - title: "CS231n"
+      url: /vision/cs231n/
+    - title: "First Principles of Computer Vision (Coursera)"
+      url: /vision/fpcv/
+    - title: "Vision Algorithms for Mobile Robotics (University of Zurich)"
+      url: /vision/vamr/
+    - divider: true
+    - title: "ETC"
+      url: /vision/etc/
+
+- id: ee
+  title: "EE"
+  items:
+    - title: "Signal and System"
+      url: /ee/signal/
+    - title: "ETC"
+      url: /ee/etc/
+
+- id: python
+  title: "Python"
+  items:
+    - title: "Basic & Pandas & Numpy"
+      url: /python/basic/
+    - title: "Django"
+      url: /python/django/
+    - title: "Django-RestFramework"
+      url: /python/rest/
+    - title: "Crawling"
+      url: /python/crawling/
+    - title: "Embedded"
+      url: /python/embedded/
+    - title: "GUI"
+      url: /python/gui/
+    - divider: true
+    - title: "ETC"
+      url: /python/etc/
+
+- id: c
+  title: "C"
+  items:
+    - title: "C Concept"
+      url: /c/concept/
+    - title: "CPP Concept"
+      url: /c/cpp/
+    - title: "Linux"
+      url: /c/linux/
+    - title: "ETC"
+      url: /c/etc/
+
+- id: etc
+  title: "ETC"
+  items:
+    - title: "Business"
+      url: /etc/business/
+    - title: "Database"
+      url: /etc/db/
+    - title: "Computer Network"
+      url: /etc/network/
+    - title: "Operational Research"
+      url: /etc/or/
+    - title: "Review"
+      url: /etc/review/
+    - title: "Dev"
+      url: /etc/dev/
+    - title: "ETC"
+      url: /etc/etc/
