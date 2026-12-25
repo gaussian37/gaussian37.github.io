@@ -1,9 +1,13 @@
 <head>
+	<meta charset="utf-8">
+	<!-- 블로그를 https://gaussian37.io 로 이전함: 모든 글을 새 주소의 같은 글로 보냄 -->
+	<link rel="canonical" href="https://gaussian37.io{{ page.url | uri_escape }}">
+	<script>location.replace('https://gaussian37.io' + location.pathname + location.search + location.hash);</script>
+	<meta http-equiv="refresh" content="0; url=https://gaussian37.io{{ page.url | uri_escape }}">
     <!-- <script async src="//pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script> <script> (adsbygoogle = window.adsbygoogle || []).push({ google_ad_client: "ca-pub-7290065680267572", enable_page_level_ads: true }); </script> -->
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4575888029196127"
      crossorigin="anonymous"></script>
 
-	<meta charset="utf-8">
 	<title>{% if page.title %}{{page.title}} - {{site.title}}{% else %}{{site.title}}{% endif %}</title>
 
   <!-- Edit site and author settings in `_config.yml` to make the social details your own -->
